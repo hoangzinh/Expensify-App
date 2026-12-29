@@ -19,6 +19,7 @@ import useOnyx from '@hooks/useOnyx';
 import usePermissions from '@hooks/usePermissions';
 import {usePersonalDetail} from '@hooks/usePersonalDetails';
 import type {StartWithLoading} from '@hooks/usePressLoading';
+import {useReportIDToNameMapForRecentMessages} from '@hooks/useReportIDToNameMap';
 import useReportIsArchived from '@hooks/useReportIsArchived';
 import useReportTransactionsCollection from '@hooks/useReportTransactionsCollection';
 import useSelfDMReport from '@hooks/useSelfDMReport';
@@ -104,6 +105,8 @@ function DynamicConfirmationPage({route, navigation}: DynamicConfirmationPagePro
     const [sourceActionChatReport] = useOnyx(`${ONYXKEYS.COLLECTION.REPORT}${getNonEmptyStringOnyxID(sourceActionIOUReport?.chatReportID)}`);
 
     const isSourceActionIOUReportArchived = useReportIsArchived(sourceIOUReportID);
+    // Names of the rooms the self DM's last messages mention, which removing a tracked source expense writes back as its last message
+    const selfDMReportIDToName = useReportIDToNameMapForRecentMessages(selfDMSourceIOUAction ? [selfDMReport?.reportID] : [], currentUserAccountIDParam);
 
     // Build the merged transaction data for display
     const mergedTransactionData = buildMergedTransactionData(targetTransaction, mergeTransaction);
@@ -165,6 +168,7 @@ function DynamicConfirmationPage({route, navigation}: DynamicConfirmationPagePro
             sourceActionChatReport,
             rules,
             isSourceActionIOUReportArchived,
+            reportIDToName: selfDMReportIDToName,
         });
 
         // On a busy device the user can leave the merge before this runs. The screen under it is then already on top, and dismissing again would close it too

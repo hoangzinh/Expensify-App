@@ -257,6 +257,9 @@ type DeleteTrackExpenseParams = {
 
     /** Delays the write and its optimistic data until it settles. READs started meanwhile wait for the write. */
     writeBarrier?: WriteReadyBarrier;
+
+    /** Names of the rooms the chat's messages mention, so the last message restored after the delete doesn't show them as #Hidden */
+    reportIDToName?: Record<string, string>;
 };
 
 type BuildOnyxDataForTrackExpenseParams = {
@@ -699,6 +702,9 @@ type GetDeleteTrackExpenseInformationParams = {
     resolution?: string;
     shouldRemoveIOUTransaction?: boolean;
     transactionThread: OnyxEntry<OnyxTypes.Report>;
+
+    /** Names of the rooms the chat's messages mention, so the last message restored after the delete doesn't show them as #Hidden */
+    reportIDToName?: Record<string, string>;
 };
 
 function getDeleteTrackExpenseInformation({
@@ -714,6 +720,7 @@ function getDeleteTrackExpenseInformation({
     resolution = '',
     shouldRemoveIOUTransaction = true,
     transactionThread,
+    reportIDToName,
 }: GetDeleteTrackExpenseInformationParams) {
     // STEP 1: Get all collections we're updating
     const transaction = getAllTransactions()?.[`${ONYXKEYS.COLLECTION.TRANSACTION}${transactionID}`];
@@ -762,6 +769,7 @@ function getDeleteTrackExpenseInformation({
         undefined,
         undefined,
         currentUserAccountID,
+        reportIDToName,
     );
 
     // STEP 4: Build Onyx data
@@ -3255,6 +3263,7 @@ function deleteTrackExpense({
     policy,
     getCurrencyDecimals,
     writeBarrier,
+    reportIDToName,
 }: DeleteTrackExpenseParams) {
     if (!chatReportID || !transactionID) {
         return;
@@ -3280,6 +3289,7 @@ function deleteTrackExpense({
             policy,
             getCurrencyDecimals,
             writeBarrier,
+            reportIDToName,
         });
         return;
     }
@@ -3297,6 +3307,7 @@ function deleteTrackExpense({
         actionableWhisperReportActionID,
         resolution: CONST.REPORT.ACTIONABLE_TRACK_EXPENSE_WHISPER_RESOLUTION.NOTHING,
         shouldRemoveIOUTransaction: false,
+        reportIDToName,
     });
 
     // STEP 6: Make the API request

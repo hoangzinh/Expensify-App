@@ -38,6 +38,9 @@ type ChangePolicyExpenseData = {
     getCurrencySymbol: CurrencyListActionsContextType['getCurrencySymbol'];
     getCurrencyDecimals: CurrencyListActionsContextType['getCurrencyDecimals'];
     isVendorMatchingBetaEnabled: boolean;
+
+    /** Names of the rooms the old workspace chat's messages mention, so its restored last message doesn't show them as #Hidden */
+    reportIDToName?: Record<string, string>;
 };
 
 /** Data for repricing and violations when an IOU report moves to a workspace. `reportActions` holds the IOU report's actions. */

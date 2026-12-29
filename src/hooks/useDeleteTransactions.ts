@@ -47,6 +47,7 @@ import {useGetPersonalDetailsByLogin} from './usePersonalDetailByLogin';
 import {useAllPersonalDetails} from './usePersonalDetails';
 import usePersonalPolicy from './usePersonalPolicy';
 import usePolicyForMovingExpenses from './usePolicyForMovingExpenses';
+import {useReportIDToNameMapForLiveRooms} from './useReportIDToNameMap';
 import useRestrictedActionPolicyID from './useRestrictedActionPolicyID';
 import {findSplitPolicyForCustomUnit, getSplitEffectivePolicy} from './useSplitEffectivePolicy';
 
@@ -95,6 +96,8 @@ function useDeleteTransactions({report, reportActions, policy}: UseDeleteTransac
     const [allTransactions] = useOnyx(ONYXKEYS.COLLECTION.TRANSACTION);
     const allReportsTransactionsAndViolations = useAllReportsTransactionsAndViolations();
     const [allReports] = useOnyx(ONYXKEYS.COLLECTION.REPORT);
+    // Live room names for the chats' restored last messages, since allReports holds only the Search results when deleting from Search
+    const reportIDToName = useReportIDToNameMapForLiveRooms();
     const [reportDrafts] = useOnyx(ONYXKEYS.COLLECTION.REPORT_DRAFT);
     const [allReportActions] = useOnyx(ONYXKEYS.COLLECTION.REPORT_ACTIONS);
     const [policyCategories] = useOnyx(`${ONYXKEYS.COLLECTION.POLICY_CATEGORIES}${getNonEmptyStringOnyxID(report?.policyID)}`);
@@ -427,6 +430,7 @@ function useDeleteTransactions({report, reportActions, policy}: UseDeleteTransac
                     policy: undefined,
                     getCurrencyDecimals,
                     writeBarrier,
+                    reportIDToName,
                 });
                 deletedTransactionIDs.push(transactionID);
                 if (action.childReportID) {
@@ -462,6 +466,7 @@ function useDeleteTransactions({report, reportActions, policy}: UseDeleteTransac
                 policy: iouPolicy,
                 getCurrencyDecimals,
                 writeBarrier,
+                reportIDToName,
             });
             deletedTransactionIDs.push(transactionID);
             if (action?.childReportID) {

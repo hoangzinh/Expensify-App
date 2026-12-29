@@ -3,13 +3,19 @@ import {act, renderHook} from '@testing-library/react-native';
 import {SearchQueryContext, SearchShouldUseLiveDataContext} from '@components/Search/SearchContextDefinitions';
 import {SearchScopeProvider} from '@components/Search/SearchScopeProvider';
 
-import useReportIDToNameMap, {useMentionedReportIDToNameMap, useReportIDToNameMapForRecentMessages, useReportIDToNameMapForReportIDs} from '@hooks/useReportIDToNameMap';
+import useReportIDToNameMap, {
+    useMentionedReportIDToNameMap,
+    useReportIDToNameMapForLiveRooms,
+    useReportIDToNameMapForRecentMessages,
+    useReportIDToNameMapForReportIDs,
+} from '@hooks/useReportIDToNameMap';
 
 import {
     buildMentionedReportIDToNameMapFromReportNames,
     buildMentionedRoomPlaceholderMap,
     buildReportIDToNameMap,
     buildReportIDToNameMapFromReportNames,
+    buildRoomIDToNameMap,
     buildRoomPlaceholderMap,
     getMentionedReportIDs,
     getMentionedReportIDsInReportActions,
@@ -464,6 +470,35 @@ describe('live room names in Search', () => {
         await waitForBatchedUpdates();
     });
 
+    it('useReportIDToNameMapForLiveRooms maps the live rooms, even though the Search snapshot holds none', async () => {
+        // Given a Search screen whose snapshot has only an expense report, while the room exists in live data
+        // When a synchronous delete handler on that screen reads the room names
+        const {result} = renderHook(() => useReportIDToNameMapForLiveRooms(), {wrapper: SearchScreen});
+        await act(async () => {
+            await waitForBatchedUpdates();
+        });
+
+        // Then the live room is named, and the expense report is left out because a message can only mention rooms
+        expect(result.current).toEqual({[roomID]: '#announce'});
+    });
+
+    it('useReportIDToNameMapForLiveRooms follows a room rename', async () => {
+        // Given the live room names read on a Search screen
+        const {result} = renderHook(() => useReportIDToNameMapForLiveRooms(), {wrapper: SearchScreen});
+        await act(async () => {
+            await waitForBatchedUpdates();
+        });
+
+        // When the room is renamed
+        await act(async () => {
+            await Onyx.merge(`${ONYXKEYS.COLLECTION.REPORT}${roomID}`, {reportName: '#renamed'});
+            await waitForBatchedUpdates();
+        });
+
+        // Then the next restored last message uses the new name
+        expect(result.current).toEqual({[roomID]: '#renamed'});
+    });
+
     it('useReportIDToNameMapForReportIDs reads live data only when asked to', async () => {
         // Given a merge started from Search, whose self DM mentions a room the snapshot doesn't hold
         // When the names are read from the snapshot and from live data
@@ -476,6 +511,25 @@ describe('live room names in Search', () => {
         // Then only the live read names the room, which is why the merge page asks for live data
         expect(snapshotResult.current).toEqual({});
         expect(liveResult.current).toEqual({[roomID]: '#announce'});
+    });
+});
+
+describe('buildRoomIDToNameMap', () => {
+    it('maps only the reports whose name starts with #', () => {
+        // Given a room, an expense report, a report without a name and a missing entry
+        const adminsRoomID = '1';
+        const reports: OnyxCollection<Report> = {
+            [`${ONYXKEYS.COLLECTION.REPORT}${adminsRoomID}`]: createReport(adminsRoomID, {reportName: '#admins'}),
+            [`${ONYXKEYS.COLLECTION.REPORT}2`]: createReport('2', {reportName: 'Expense Report'}),
+            [`${ONYXKEYS.COLLECTION.REPORT}3`]: createReport('3', {reportName: undefined}),
+            [`${ONYXKEYS.COLLECTION.REPORT}4`]: undefined,
+        };
+
+        // When building the room name map
+        const map = buildRoomIDToNameMap(reports);
+
+        // Then only the room is kept, so callers hold names for what a message can mention and nothing else
+        expect(map).toEqual({[adminsRoomID]: '#admins'});
     });
 });
 

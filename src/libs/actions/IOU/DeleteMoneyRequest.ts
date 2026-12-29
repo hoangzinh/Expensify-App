@@ -92,6 +92,9 @@ type DeleteMoneyRequestFunctionParams = {
 
     /** Delays the write and its optimistic data until it settles. READs started meanwhile wait for the write. */
     writeBarrier?: WriteReadyBarrier;
+
+    /** Names of the rooms the IOU and chat reports' messages mention, so the last messages restored after the delete don't show them as #Hidden */
+    reportIDToName?: Record<string, string>;
 };
 
 type PrepareToCleanUpMoneyRequestParams = {
@@ -109,6 +112,9 @@ type PrepareToCleanUpMoneyRequestParams = {
     policy?: OnyxEntry<OnyxTypes.Policy>;
     currentUserAccountID: number;
     chatReportActions?: OnyxEntry<OnyxTypes.ReportActions>;
+
+    /** Names of the rooms the IOU and chat reports' messages mention, so the last messages restored after the delete don't show them as #Hidden */
+    reportIDToName?: Record<string, string>;
 };
 
 /** Builds the Onyx surface a delete needs to touch: updated report + preview action, thread/report deletion flags, sticky-total marker. */
@@ -127,6 +133,7 @@ function prepareToCleanUpMoneyRequest({
     policy,
     currentUserAccountID,
     chatReportActions,
+    reportIDToName,
 }: PrepareToCleanUpMoneyRequestParams): PrepareToCleanUpMoneyRequestResult {
     const allTransactions = getAllTransactions();
     const allReportActions = getAllReportActionsFromIOU();
@@ -280,7 +287,15 @@ function prepareToCleanUpMoneyRequest({
 
     if (updatedIOUReport) {
         const lastVisibleAction = getLastVisibleAction(iouReport?.reportID, canUserPerformWriteAction, updatedReportAction, undefined, undefined, currentUserAccountID);
-        const iouReportLastMessageText = getLastVisibleMessage(iouReport?.reportID, canUserPerformWriteAction, updatedReportAction).lastMessageText;
+        const iouReportLastMessageText = getLastVisibleMessage(
+            iouReport?.reportID,
+            canUserPerformWriteAction,
+            updatedReportAction,
+            undefined,
+            undefined,
+            currentUserAccountID,
+            reportIDToName,
+        ).lastMessageText;
         updatedIOUReport.lastMessageText = iouReportLastMessageText;
         updatedIOUReport.lastVisibleActionCreated = lastVisibleAction?.created;
 
@@ -460,6 +475,9 @@ type CleanUpMoneyRequestParams = {
     parentHierarchicalReports: OnyxCollection<ReportHierarchyInfo>;
     relatedReportActions: OnyxCollection<OnyxTypes.ReportActions>;
     chatReportActions?: OnyxEntry<OnyxTypes.ReportActions>;
+
+    /** Names of the rooms the IOU and chat reports' messages mention, so the last messages restored after the delete don't show them as #Hidden */
+    reportIDToName?: Record<string, string>;
 };
 
 function cleanUpMoneyRequest({
@@ -480,6 +498,7 @@ function cleanUpMoneyRequest({
     parentHierarchicalReports,
     relatedReportActions,
     chatReportActions,
+    reportIDToName,
 }: CleanUpMoneyRequestParams) {
     const {shouldDeleteTransactionThread, shouldDeleteIOUReport, updatedReportAction, updatedIOUReport, updatedReportPreviewAction, transactionThreadID, reportPreviewAction} =
         prepareToCleanUpMoneyRequest({
@@ -495,6 +514,7 @@ function cleanUpMoneyRequest({
             policy,
             currentUserAccountID,
             chatReportActions,
+            reportIDToName,
         });
 
     const urlToNavigateBack = getNavigationUrlOnMoneyRequestDelete({
@@ -641,6 +661,7 @@ function cleanUpMoneyRequest({
             undefined,
             undefined,
             currentUserAccountID,
+            reportIDToName,
         )?.lastMessageText;
         const lastVisibleActionCreated = getLastVisibleAction(
             iouReport?.chatReportID,
@@ -885,6 +906,7 @@ function deleteMoneyRequest({
     getCurrencyDecimals,
     chatReportActions,
     writeBarrier,
+    reportIDToName,
 }: DeleteMoneyRequestFunctionParams) {
     if (!transactionID) {
         return;
@@ -916,6 +938,7 @@ function deleteMoneyRequest({
         policy,
         currentUserAccountID,
         chatReportActions,
+        reportIDToName,
     });
 
     // STEP 2: Build Onyx data
@@ -1023,6 +1046,8 @@ function deleteMoneyRequest({
             currentUserAccountID,
             optimisticReportActions,
             canUserPerformWriteAction,
+            undefined,
+            reportIDToName,
         );
 
         if (chatReport) {

@@ -9258,6 +9258,7 @@ function buildOptimisticChangePolicyData({
     reportActions,
     getCurrencySymbol,
     isVendorMatchingBetaEnabled,
+    reportIDToName,
 }: {
     report: Report;
     parentReport: OnyxEntry<Report>;
@@ -9483,22 +9484,15 @@ function buildOptimisticChangePolicyData({
         });
 
         // Update the expense chat report
-        const lastMessageText = getLastVisibleMessage(
+        const {lastMessageText, lastVisibleActionCreated} = getReportLastMessage(
             oldWorkspaceChatReportID,
             isReportLastVisibleArchived,
             {
                 [oldReportPreviewActionID]: updatedReportPreviewAction,
             },
             currentUserAccountID,
-        )?.lastMessageText;
-        const lastVisibleActionCreated = getReportLastMessage(
-            oldWorkspaceChatReportID,
-            isReportLastVisibleArchived,
-            {
-                [oldReportPreviewActionID]: updatedReportPreviewAction,
-            },
-            currentUserAccountID,
-        )?.lastVisibleActionCreated;
+            reportIDToName,
+        );
 
         optimisticData.push({
             onyxMethod: Onyx.METHOD.MERGE,

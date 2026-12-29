@@ -92,8 +92,9 @@ function useDeleteReportAction({reportID, reportAction, onConfirm, onClose, dele
     });
 
     const [originalReport] = useOnyx(`${ONYXKEYS.COLLECTION.REPORT}${originalReportID}`);
-    // Names of the rooms the original report's last messages mention, which deleting a comment writes back as its optimistic last message; nothing is read until an action is being deleted
-    const reportIDToName = useReportIDToNameMapForRecentMessages(reportAction ? [originalReportID] : [], currentUserAccountID);
+    // Names of the rooms the last messages mention, which a delete writes back: the chat's, plus the IOU report's and its chat's for a tracked expense outside the self DM.
+    // Nothing is read until an action is being deleted
+    const reportIDToName = useReportIDToNameMapForRecentMessages(reportAction ? [reportID, originalReportID, iouReport?.reportID, chatReport?.reportID] : [], currentUserAccountID);
     const ancestors = useAncestors(originalReport);
     const {transactions: reportTransactions} = useTransactionsAndViolationsForReport(originalReport?.iouReportID);
 
@@ -124,6 +125,7 @@ function useDeleteReportAction({reportID, reportAction, onConfirm, onClose, dele
                     currentUserEmail: email ?? '',
                     policy: iouPolicy,
                     getCurrencyDecimals,
+                    reportIDToName,
                 });
             } else if (originalMessage?.IOUTransactionID) {
                 const deleteResult = deleteTransactions([originalMessage.IOUTransactionID], duplicateTransactions, duplicateTransactionViolations, undefined);

@@ -1,5 +1,5 @@
 import {isNewerReportAction, isReportActionVisibleAsLastAction} from '@libs/ReportActionsUtils';
-import {buildReportIDToNameMap, getMentionedReportIDs, getMentionedReportIDsInReportActions} from '@libs/ReportIDToNameMapUtils';
+import {buildReportIDToNameMap, buildRoomIDToNameMap, getMentionedReportIDs, getMentionedReportIDsInReportActions} from '@libs/ReportIDToNameMapUtils';
 import type {ReportIDToNameMap} from '@libs/ReportIDToNameMapUtils';
 
 import ONYXKEYS from '@src/ONYXKEYS';
@@ -47,6 +47,16 @@ function useReportIDToNameMapForReportIDs(reportIDs: string[], shouldUseLiveData
         },
         {shouldUseLiveData},
     );
+}
+
+/**
+ * Maps every room to its name from live data, even in Search, for actions that write live data from a synchronous handler
+ * and only learn which reports they change on press, like bulk delete.
+ * Only rooms are kept, since a message can mention nothing else by name, so the map stays small
+ * and the caller re-renders only when a room's name changes, not on every report write.
+ */
+function useReportIDToNameMapForLiveRooms(): ReportIDToNameMap {
+    return useOnyxState((state) => buildRoomIDToNameMap(state[ONYXKEYS.COLLECTION.REPORT]), {shouldUseLiveData: true});
 }
 
 /** Same as useReportIDToNameMapForReportIDs, for the reports mentioned in the given HTML string. */
@@ -111,4 +121,4 @@ function useReportIDToNameMapForRecentMessages(reportIDs: Array<string | undefin
 }
 
 export default useReportIDToNameMap;
-export {useMentionedReportIDToNameMap, useReportIDToNameMapForRecentMessages, useReportIDToNameMapForReportIDs};
+export {useMentionedReportIDToNameMap, useReportIDToNameMapForLiveRooms, useReportIDToNameMapForRecentMessages, useReportIDToNameMapForReportIDs};
