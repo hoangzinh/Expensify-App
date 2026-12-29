@@ -1,5 +1,8 @@
 import {act, renderHook} from '@testing-library/react-native';
 
+import {SearchQueryContext, SearchShouldUseLiveDataContext} from '@components/Search/SearchContextDefinitions';
+import {SearchScopeProvider} from '@components/Search/SearchScopeProvider';
+
 import useReportIDToNameMap, {useMentionedReportIDToNameMap, useReportIDToNameMapForRecentMessages, useReportIDToNameMapForReportIDs} from '@hooks/useReportIDToNameMap';
 
 import {
@@ -16,9 +19,11 @@ import {
 import CONST from '@src/CONST';
 import ONYXKEYS from '@src/ONYXKEYS';
 import type {Report, ReportAction} from '@src/types/onyx';
+import type ChildrenProps from '@src/types/utils/ChildrenProps';
 
 import type {OnyxCollection} from 'react-native-onyx';
 
+import React, {use, useMemo} from 'react';
 import Onyx from 'react-native-onyx';
 
 import createMock from '../utils/createMock';
@@ -427,6 +432,50 @@ describe('useReportIDToNameMapForRecentMessages', () => {
 
         // Then nothing is looked up
         expect(result.current).toEqual({});
+    });
+});
+
+const SEARCH_HASH = 66386;
+
+// A Search screen showing a snapshot that holds an expense report but none of the rooms, like real Search results
+function SearchScreen({children}: ChildrenProps) {
+    const queryContext = use(SearchQueryContext);
+    const queryContextWithHash = useMemo(() => ({...queryContext, currentSearchHash: SEARCH_HASH}), [queryContext]);
+    return (
+        <SearchScopeProvider>
+            <SearchQueryContext.Provider value={queryContextWithHash}>
+                <SearchShouldUseLiveDataContext value={false}>{children}</SearchShouldUseLiveDataContext>
+            </SearchQueryContext.Provider>
+        </SearchScopeProvider>
+    );
+}
+
+describe('live room names in Search', () => {
+    const [roomID, expenseReportID] = ['1', '2'];
+    const expenseReportKey = `${ONYXKEYS.COLLECTION.REPORT}2` as const;
+
+    beforeEach(async () => {
+        await Onyx.clear();
+        await Onyx.set(`${ONYXKEYS.COLLECTION.REPORT}${roomID}`, createReport(roomID, {reportName: '#announce'}));
+        await Onyx.set(`${ONYXKEYS.COLLECTION.REPORT}${expenseReportID}`, createReport(expenseReportID, {reportName: 'Expense Report'}));
+        await Onyx.merge(`${ONYXKEYS.COLLECTION.SNAPSHOT}${SEARCH_HASH}`, {
+            data: {[expenseReportKey]: createReport(expenseReportID, {reportName: 'Expense Report'})},
+        });
+        await waitForBatchedUpdates();
+    });
+
+    it('useReportIDToNameMapForReportIDs reads live data only when asked to', async () => {
+        // Given a merge started from Search, whose self DM mentions a room the snapshot doesn't hold
+        // When the names are read from the snapshot and from live data
+        const {result: snapshotResult} = renderHook(() => useReportIDToNameMapForReportIDs([roomID]), {wrapper: SearchScreen});
+        const {result: liveResult} = renderHook(() => useReportIDToNameMapForReportIDs([roomID], true), {wrapper: SearchScreen});
+        await act(async () => {
+            await waitForBatchedUpdates();
+        });
+
+        // Then only the live read names the room, which is why the merge page asks for live data
+        expect(snapshotResult.current).toEqual({});
+        expect(liveResult.current).toEqual({[roomID]: '#announce'});
     });
 });
 

@@ -28,21 +28,25 @@ function useReportIDToNameMap(): ReportIDToNameMap {
  * Same as useReportIDToNameMap, but only maps the given reports.
  * The selector reads each report by its own key, so it subscribes to those reports only, not to the whole collection,
  * and re-renders the caller only when their names change.
+ * Pass shouldUseLiveData when the names feed an action that writes live data: in Search, the snapshot rarely holds the mentioned rooms.
  */
-function useReportIDToNameMapForReportIDs(reportIDs: string[]): ReportIDToNameMap {
-    return useOnyxState((state) => {
-        if (reportIDs.length === 0) {
-            return EMPTY_REPORT_ID_TO_NAME_MAP;
-        }
-        const map: ReportIDToNameMap = {};
-        for (const reportID of reportIDs) {
-            const report = state[`${ONYXKEYS.COLLECTION.REPORT}${reportID}`];
-            if (report) {
-                map[reportID] = report.reportName ?? reportID;
+function useReportIDToNameMapForReportIDs(reportIDs: string[], shouldUseLiveData = false): ReportIDToNameMap {
+    return useOnyxState(
+        (state) => {
+            if (reportIDs.length === 0) {
+                return EMPTY_REPORT_ID_TO_NAME_MAP;
             }
-        }
-        return map;
-    });
+            const map: ReportIDToNameMap = {};
+            for (const reportID of reportIDs) {
+                const report = state[`${ONYXKEYS.COLLECTION.REPORT}${reportID}`];
+                if (report) {
+                    map[reportID] = report.reportName ?? reportID;
+                }
+            }
+            return map;
+        },
+        {shouldUseLiveData},
+    );
 }
 
 /** Same as useReportIDToNameMapForReportIDs, for the reports mentioned in the given HTML string. */

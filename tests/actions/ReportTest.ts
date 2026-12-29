@@ -11370,6 +11370,25 @@ describe('actions/Report', () => {
             // Then the optimistic last message moves back to the comment and names its room, instead of showing #Hidden
             expect(htmlToTextSpy).toHaveBeenCalledWith(MENTION_HTML, expect.objectContaining({reportIDToName: {[ROOM_REPORT_ID]: '#announce'}}));
         });
+
+        it('names the rooms the parent comment mentions in the optimistic thread name', async () => {
+            // Given a comment with no thread yet that mentions a room kept out of Onyx, so only the names the caller passes can name it
+            await TestHelper.signInWithTestUser(TEST_USER_ACCOUNT_ID, TEST_USER_LOGIN);
+            await TestHelper.setPersonalDetails(TEST_USER_LOGIN, TEST_USER_ACCOUNT_ID);
+            await Onyx.set(`${ONYXKEYS.COLLECTION.REPORT}${REPORT_ID}`, REPORT);
+            await waitForBatchedUpdates();
+            htmlToTextSpy.mockClear();
+
+            // When the user opens a thread on it with the room names its caller read
+            Report.navigateToAndOpenChildReport(undefined, MENTION_COMMENT, REPORT, TEST_USER_ACCOUNT_ID, undefined, undefined, undefined, undefined, undefined, undefined, undefined, {
+                [ROOM_REPORT_ID]: ROOM_REPORT.reportName ?? '',
+            });
+            await waitForBatchedUpdates();
+
+            // Then the optimistic thread is named after the comment with the room's name, instead of showing #Hidden
+            expect(htmlToTextSpy).toHaveBeenCalledWith(MENTION_HTML, expect.objectContaining({reportIDToName: {[ROOM_REPORT_ID]: '#announce'}}));
+            expect(ReportUtils.buildOptimisticChatReport).toHaveBeenCalledWith(expect.objectContaining({reportName: 'see #announce'}));
+        });
     });
 
     describe('navigateToAndOpenChildReport', () => {

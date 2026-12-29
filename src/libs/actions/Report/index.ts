@@ -3371,6 +3371,8 @@ function navigateToAndOpenChildReport(
     delegateAccountID?: number,
     // Passed from the side panel, so the thread opens there instead of in the main pane.
     openInSidePanel?: (reportID: string) => void,
+    // Names of the rooms the parent action mentions, so a new thread's optimistic name doesn't show them as #Hidden
+    reportIDToName?: Record<string, string>,
 ) {
     const report =
         childReport ??
@@ -3385,6 +3387,7 @@ function navigateToAndOpenChildReport(
             conciergeChat,
             hasCompletedGuidedSetupFlow,
             delegateAccountID,
+            reportIDToName,
         );
     if (openInSidePanel) {
         openInSidePanel(report.reportID);
@@ -3425,10 +3428,20 @@ function navigateToAndOpenChildReport(
 }
 
 /**
+ * Returns the optimistic name of a thread, which is the text of its parent action.
+ *
+ * @param reportIDToName - names of the rooms the parent action mentions, so they aren't shown as #Hidden
+ */
+function getChildReportName(parentReportAction: ReportAction, reportIDToName: Record<string, string> | undefined): string {
+    return ReportActionsUtils.getReportActionText(parentReportAction, reportIDToName);
+}
+
+/**
  * Creates a child report and returns it without checking for existing reports.
  * If childReportID is not provided, creates an optimistic report and calls openReport()
  * so the optimistic data is available when navigating to the thread.
  */
+// eslint-disable-next-line @typescript-eslint/max-params -- mirrors the positional params of navigateToAndOpenChildReport and explain, its only callers; moving them to a params object is tracked in https://github.com/Expensify/App/issues/66425
 function createChildReport(
     childReport: OnyxEntry<Report>,
     parentReportAction: ReportAction,
@@ -3443,13 +3456,15 @@ function createChildReport(
     hasCompletedGuidedSetupFlow: boolean | undefined,
     // TODO: This will be made required once all callers thread the value. Refactor issue: https://github.com/Expensify/App/issues/66425
     delegateAccountID?: number,
+    // Names of the rooms the parent action mentions, so the optimistic thread name doesn't show them as #Hidden
+    reportIDToName?: Record<string, string>,
 ): Report {
     const participantAccountIDs = [...new Set([currentUserAccountID, Number(parentReportAction.actorAccountID)])];
     // Threads from DMs and selfDMs don't have a chatType. All other threads inherit the chatType from their parent
     const childReportChatType = parentReport && isSelfDM(parentReport) ? undefined : parentReport?.chatType;
     const newChat = buildOptimisticChatReport({
         participantList: participantAccountIDs,
-        reportName: ReportActionsUtils.getReportActionText(parentReportAction),
+        reportName: getChildReportName(parentReportAction, reportIDToName),
         chatType: childReportChatType,
         policyID: parentReport?.policyID ?? CONST.POLICY.OWNER_EMAIL_FAKE,
         ownerAccountID: CONST.POLICY.OWNER_ACCOUNT_ID_FAKE,
@@ -3518,6 +3533,9 @@ type ExplainParams = {
 
     /** False when the caller opens the thread itself, as the side panel does */
     shouldNavigateToThread?: boolean;
+
+    /** Names of the rooms the explained action mentions, so a new thread's optimistic name doesn't show them as #Hidden */
+    reportIDToName?: Record<string, string>;
 };
 
 /** Opens the explanation thread for a report action and asks Concierge to explain it. Returns the thread's reportID. */
@@ -3535,6 +3553,7 @@ function explain({
     participantsPersonalDetails,
     timezone = CONST.DEFAULT_TIME_ZONE,
     shouldNavigateToThread = true,
+    reportIDToName,
 }: ExplainParams): string | undefined {
     if (!originalReport?.reportID || !reportAction) {
         return;
@@ -3554,6 +3573,7 @@ function explain({
             conciergeChat,
             hasCompletedGuidedSetupFlow,
             delegateAccountID,
+            reportIDToName,
         );
 
     if (shouldNavigateToThread && isSearchTopmostFullScreenRoute()) {
@@ -4678,6 +4698,9 @@ type ToggleSubscribeToChildReportParams = {
     prevNotificationPreference: NotificationPreference | undefined;
     personalDetails: OnyxEntry<PersonalDetailsList>;
     hasReportActions: boolean;
+
+    /** Names of the rooms the parent action mentions, so a new thread's optimistic name doesn't show them as #Hidden */
+    reportIDToName?: Record<string, string>;
 };
 
 /**
@@ -4701,6 +4724,7 @@ function toggleSubscribeToChildReport({
     prevNotificationPreference,
     personalDetails,
     hasReportActions,
+    reportIDToName,
 }: ToggleSubscribeToChildReportParams) {
     if (childReportID) {
         openReport({
@@ -4738,7 +4762,7 @@ function toggleSubscribeToChildReport({
         const participantAccountIDs = [...new Set([currentUserAccountID, Number(parentReportAction.actorAccountID)])];
         const newChat = buildOptimisticChatReport({
             participantList: participantAccountIDs,
-            reportName: ReportActionsUtils.getReportActionText(parentReportAction),
+            reportName: getChildReportName(parentReportAction, reportIDToName),
             chatType: parentReport?.chatType,
             policyID: parentReport?.policyID ?? CONST.POLICY.OWNER_EMAIL_FAKE,
             ownerAccountID: CONST.POLICY.OWNER_ACCOUNT_ID_FAKE,
